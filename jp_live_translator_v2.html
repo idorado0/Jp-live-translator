@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#101426">
+<title>JP Live 자막</title>
+<style>
+:root{color-scheme:dark;--bg:#0c1020;--panel:#171e33;--line:#303b58;--muted:#aab5cc;--purple:#a99aff;--green:#63dfad}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:#f7f8ff;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+main{max-width:680px;margin:auto;padding:22px 15px 36px}.head{display:flex;justify-content:space-between;align-items:center;gap:10px}
+h1{font-size:23px;margin:0}.tag{font-size:11px;color:#d9d2ff;border:1px solid #554b83;border-radius:20px;padding:6px 9px}
+p{color:var(--muted);font-size:13px;line-height:1.6}.card{background:var(--panel);border:1px solid var(--line);border-radius:17px;padding:16px;margin-top:14px}
+button,select{font:inherit}button{border:0;border-radius:12px;padding:13px 16px;font-weight:700}
+#start{background:var(--purple);color:#17132d;flex:1}#stop{background:#303b55;color:#fff;flex:1}#clear{background:transparent;color:#dce3f5;border:1px solid var(--line)}
+.actions{display:flex;gap:9px;flex-wrap:wrap}.status{font-size:13px;color:var(--muted);margin-top:12px}.dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#7b8498;margin-right:7px}.dot.on{background:var(--green)}
+.label{font-size:11px;letter-spacing:.1em;color:#aeb9d2;margin-bottom:9px}.jp{font-size:19px;line-height:1.55;overflow-wrap:anywhere}.ko{font-size:24px;font-weight:750;line-height:1.5;overflow-wrap:anywhere;margin-top:8px;min-height:38px}
+select{background:#0d1427;color:#fff;border:1px solid var(--line);border-radius:10px;padding:10px;width:100%}
+.history{max-height:34vh;overflow:auto}.entry{border-bottom:1px solid var(--line);padding:10px 0}.entry:last-child{border:0}.entry .j{color:#b8c3d9;font-size:14px;line-height:1.5}.entry .k{font-size:17px;line-height:1.5;margin-top:4px}
+.warn{background:#2b263e;border:1px solid #514777;border-radius:13px;padding:12px;color:#e2dcff;font-size:13px;line-height:1.6}
+small{color:var(--muted);line-height:1.6;display:block;margin-top:14px}
+@media(max-width:420px){h1{font-size:21px}.ko{font-size:21px}}
+</style>
+</head>
+<body>
+<main>
+ <div class="head"><h1>JP Live 자막 번역기</h1><span class="tag">iPad용 테스트 버전</span></div>
+ <p>YouTube 방송 소리를 아이패드 스피커로 재생하고, 번역기가 마이크로 듣는 방식이에요.</p>
+ <div class="warn"><b>중요한 안내</b><br>이 파일을 다운로드해서 여는 것만으로는 마이크가 작동하지 않을 수 있어요. iPad Safari에서 마이크를 사용하려면 보통 HTTPS 주소로 제공되는 웹페이지가 필요합니다. 이 파일은 그 환경에서 사용할 수 있도록 만든 새 버전이며, ChatGPT 내부 미리보기에서는 음성 인식이 보장되지 않아요.</div>
+ <section class="card">
+  <div class="actions"><button id="start">● 번역 시작</button><button id="stop" disabled>■ 중지</button><button id="clear">기록 지우기</button></div>
+  <div class="status"><span class="dot" id="dot"></span><span id="status">대기 중</span></div>
+ </section>
+ <section class="card">
+  <div class="label">JAPANESE · 원문</div><div id="jp" class="jp">인식된 일본어가 여기에 표시돼요.</div>
+  <div class="label" style="margin-top:17px">KOREAN · 번역</div><div id="ko" class="ko">한국어 번역이 여기에 표시돼요.</div>
+ </section>
+ <section class="card">
+  <div class="label">자막 설정</div>
+  <select id="view"><option value="both">일본어 + 한국어</option><option value="ko">한국어만</option><option value="ja">일본어만</option></select>
+ </section>
+ <section class="card">
+  <div class="label">번역 기록</div><div id="history" class="history"><p>번역된 문장이 여기에 쌓여요.</p></div>
+ </section>
+ <small>음성 인식과 번역은 네트워크 및 브라우저 지원에 따라 달라질 수 있어요. 인식된 문장은 번역 서비스로 전송될 수 있습니다. 방송 음성 인식이 불안정하면 아이패드 볼륨과 마이크 위치를 조절해 주세요.</small>
+</main>
+<script>
+(()=>{
+const $=id=>document.getElementById(id);
+let rec=null,active=false,last='';
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+function setStatus(t,on=false){$('status').textContent=t;$('dot').classList.toggle('on',on)}
+function buttons(){$('start').disabled=active;$('stop').disabled=!active}
+function display(){let v=$('view').value;$('jp').hidden=v==='ko';$('ko').hidden=v==='ja';document.querySelectorAll('.entry .j').forEach(x=>x.hidden=v==='ko');document.querySelectorAll('.entry .k').forEach(x=>x.hidden=v==='ja')}
+$('view').onchange=display;
+async function translate(s){
+ const r=await fetch('https://translate.googleapis.com/translate_a/single?client=gtx&sl=ja&tl=ko&dt=t&q='+encodeURIComponent(s));
+ if(!r.ok)throw Error('translation');const d=await r.json();return(d[0]||[]).map(x=>x[0]||'').join('');
+}
+async function finalText(s){
+ $('jp').textContent=s;
+ try{
+  const k=await translate(s);$('ko').textContent=k;
+  const e=document.createElement('div');e.className='entry';
+  const j=document.createElement('div');j.className='j';j.textContent=s;
+  const t=document.createElement('div');t.className='k';t.textContent=k;
+  e.append(j,t);$('history').prepend(e);display();
+ }catch(_){$('ko').textContent='번역 연결에 실패했어요. 네트워크를 확인해 주세요.'}
+}
+$('start').onclick=()=>{
+ if(!window.isSecureContext){setStatus('보안 연결(HTTPS)이 필요해요. 파일을 직접 여는 대신 HTTPS 웹주소로 열어야 해요.');return}
+ if(!SR){setStatus('현재 브라우저가 웹 음성 인식을 지원하지 않아요.');return}
+ if(active)return;
+ rec=new SR();rec.lang='ja-JP';rec.continuous=true;rec.interimResults=true;
+ rec.onstart=()=>setStatus('마이크 사용 중 · 일본어를 듣고 있어요.',true);
+ rec.onresult=e=>{let interim='';for(let i=e.resultIndex;i<e.results.length;i++){let s=e.results[i][0].transcript.trim();if(e.results[i].isFinal&&s&&s!==last){last=s;finalText(s)}else if(!e.results[i].isFinal)interim+=s}if(interim)$('jp').textContent=interim};
+ rec.onerror=e=>{if(e.error==='not-allowed'||e.error==='service-not-allowed'){active=false;buttons();setStatus('마이크 권한을 허용해 주세요.')}else setStatus('음성 인식 오류: '+e.error)};
+ rec.onend=()=>{if(active){try{rec.start()}catch(_){}}else setStatus('중지됨')};
+ active=true;buttons();try{rec.start()}catch(_){active=false;buttons();setStatus('음성 인식을 시작하지 못했어요.')}
+};
+$('stop').onclick=()=>{active=false;try{rec&&rec.stop()}catch(_){}buttons();setStatus('중지됨')};
+$('clear').onclick=()=>{$('history').innerHTML='<p>번역된 문장이 여기에 쌓여요.</p>'};
+display();
+})();
+</script>
+</body></html>
